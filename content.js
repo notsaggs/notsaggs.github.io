@@ -8,7 +8,7 @@ export const PROJECTS = [
   { id: 'bugoblin', word: ['bug', 'oblin'], name: 'Bugoblin', video: M + 'bugoblin.mp4', img: M + 'bugoblin.webp', extra: ['bugoblin-1', 'bugoblin-2'],
     text: t('A goblin that breaks your site before your users do. A Chrome extension that clicks everything and leaves you a report with every bug.', 'Un goblin que rompe tu web antes que tus usuarios. Una extensión de Chrome que hace clic en todo y te deja un reporte con cada bug.'),
     facts: [[t('Runs in', 'Corre en'), 'Chrome'], by('JavaScript')],
-    links: [[t('Play with him', 'Jugar con él'), 'https://notsaggs.github.io/bugoblin/'], [t('Code', 'Código'), GH + 'bugoblin']] },
+    links: [[t('Play with him', 'Jugar con él'), 'https://notsag.art/bugoblin/'], [t('Code', 'Código'), GH + 'bugoblin']] },
   { id: 'castaways', word: ['cast', 'aways'], name: 'Castaways Recompiled', video: M + 'castaways.mp4', img: M + 'castaways.webp', extra: ['castaways-1', 'castaways-2', 'castaways-3'],
     text: t('The Sims 2: Castaway for Wii, running natively on Windows. No emulator. You bring your own disc.', 'The Sims 2: Castaway, de Wii, corriendo nativo en Windows. Sin emulador. El disco lo ponés vos.'),
     facts: [[t('From', 'De'), 'Wii'], [t('To', 'A'), 'Windows'], [t('Speed', 'Velocidad'), '144 FPS'], by('C++')],
