@@ -3,11 +3,13 @@
 // projects it only bursts through the screen, covers everything and is gone.
 import { PROJECTS, LAST, ABOUT, stage, canvas, run, clamp, smooth, mix, isSmall, reduced } from './content.js';
 import { sound } from './sound.js';
+import { film } from './film.js';
 
 /* ---------- content of this version: big numbers on the right ---------- */
 
 const t = (en, es) => `<span lang="en">${en}</span><span lang="es">${es}</span>`;
 const STATS = [
+  [[4, '', t('new maps a day', 'mapas nuevos por día')], [9, '', t('worlds', 'mundos')], [0, '', t('downloads needed', 'descargas necesarias')]],
   [[60, ' s', t('longest run', 'la corrida más larga')], [200, '%', t('zoom, he tries that too', 'de zoom, también lo prueba')], [0, '', t('accounts needed', 'cuentas necesarias')]],
   [[144, ' FPS', t('up from 50 on the Wii', 'contra 50 en la Wii')], [8, 'x', t('the resolution, at most', 'de resolución, como máximo')], [0, '', t('emulators', 'emuladores')]],
   [[60, ' fps', t('up from 30 on the PSP', 'contra 30 en la PSP')], [4, 'x', t('the resolution, at most', 'de resolución, como máximo')], [0, '', t('emulators', 'emuladores')]],
@@ -20,6 +22,7 @@ STATS.forEach((s, i) => {
 });
 document.head.insertAdjacentHTML('beforeend', `<style>
   .stats { list-style: none; padding: 0; display: grid; gap: 1.1rem; min-width: 11rem; }
+  .panel.on > .stats { pointer-events: none; }
   .stats b { display: block; font-weight: 400; font-size: clamp(2rem, 3.4vw, 3.4rem); line-height: 1; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
   .stats li > span { color: #b5b5b5; font-size: .9375rem; }
   .text p, .side, .mail { color: #b5b5b5; }
@@ -102,7 +105,7 @@ const cv = canvas();
 const gl = cv.getContext('webgl2', { alpha: false, antialias: false, powerPreference: 'high-performance' });
 function plain(why) { // no 3D here: show the content as a normal page
   document.body.classList.add('plain');
-  PROJECTS.forEach((p, i) => panels[i + 1].insertAdjacentHTML('afterbegin', `<img src="${p.img}" alt="" loading="lazy">`));
+  PROJECTS.forEach((p, i) => p.promo ? panels[i + 1].prepend(film.still(p)) : panels[i + 1].insertAdjacentHTML('afterbegin', `<img src="${p.img}" alt="" loading="lazy">`));
   throw new Error(why);
 }
 if (!gl) plain('WebGL 2 is not available');
@@ -146,7 +149,7 @@ float map(vec3 p){
 
 float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 vec3 shot(float id, vec2 uv){
-  float k = mod(id, 3.), a = (k < .5 ? uShape.x : k < 1.5 ? uShape.y : uShape.z) / 1.7778;
+  float k = mod(id, 3.), a = (k < .5 ? uShape.x : k < 1.5 ? uShape.y : uShape.z) * uHalf.y / uHalf.x;
   uv = (uv - .5) * vec2(min(1., 1. / a), min(1., a)) + .5; // fill the frame without stretching
   return pow((k < .5 ? textureLod(uShot0, uv, 0.) : k < 1.5 ? textureLod(uShot1, uv, 0.) : textureLod(uShot2, uv, 0.)).rgb, vec3(2.2));
 }
@@ -240,7 +243,7 @@ void main(){ vec3 c = texture(uTex, vUv).rgb * .1964;
   c += (texture(uTex, vUv + uDir * 5.18).rgb + texture(uTex, vUv - uDir * 5.18).rgb) * .0104; o = vec4(c, 1.); }`;
 
 const FINAL = HEAD + `
-uniform sampler2D uTex, uGlow, uStreak, uGlyphs; uniform vec2 uSize, uShake; uniform float uTime, uUp, uZoom, uFlash, uShock, uShockAmp, uSplit, uCode, uCell, uTile, uNeg, uBars, uLens, uExpose;
+uniform sampler2D uTex, uGlow, uStreak, uGlyphs; uniform vec2 uSize, uShake; uniform float uTime, uUp, uZoom, uFlash, uShock, uShockAmp, uSplit, uCode, uCell, uTile, uNeg, uBars, uLens, uExpose, uClean;
 uniform vec3 uTintA, uTintB;
 float noise(vec2 p);
 float mark(vec2 p, float k){ // six small signs, drawn in a square cell
@@ -303,10 +306,10 @@ void main(){
   c = c / (1. + c * .22) * uExpose;
   c = pow(max(c, 0.), vec3(.4545));
   c = mix(c, 1. - c, uNeg);
-  c *= .93 + .07 * sin(gl_FragCoord.y * 2.1); // screen lines
-  c *= 1. - .42 * pow(length((vUv - .5) * vec2(1.05, 1.1)), 2.2) * 1.6;
+  c *= mix(.93 + .07 * sin(gl_FragCoord.y * 2.1), 1., uClean); // screen lines
+  c *= 1. - .42 * (1. - uClean) * pow(length((vUv - .5) * vec2(1.05, 1.1)), 2.2) * 1.6;
   // keep the bottom corners calm for the words
-  c *= mix(.32, 1., smoothstep(0., .42, vUv.y + (.5 - abs(vUv.x - .5)) * .55));
+  c *= mix(mix(.32, 1., uClean), 1., smoothstep(0., .42, vUv.y + (.5 - abs(vUv.x - .5)) * .55));
   c += (hash(gl_FragCoord.xy + fract(uTime) * 91.) - .5) * .055;
   o = vec4(c, 1.);
 }`;
@@ -451,25 +454,25 @@ const letters = ['notsag', ...PROJECTS.map((p) => p.word.join('')), 'whoami', 'h
 const over = document.createElement('canvas'), hx = over.getContext('2d');
 over.setAttribute('aria-hidden', 'true');
 over.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2';
-cv.after(over);
-let shown = 0, word = -1;
-function hud({ i, rest: off, since, dt, wide, small, dolly, form, tintA, tintB, start, at, half, tilt, project, high, size, under }) {
+cv.after(over); film.mount(over);
+let shown = 0, word = -1, pull = 0;
+function hud({ i, rest: off, since, dt, wide, small, dolly, form, tintA, tintB, start, at, half, tall, tilt, project, high, size, under, near }) {
   const W = cv.clientWidth, H = cv.clientHeight, dpr = Math.min(devicePixelRatio, 2);
   if (over.width !== Math.round(W * dpr)) { over.width = Math.round(W * dpr); }
   if (over.height !== Math.round(H * dpr)) { over.height = Math.round(H * dpr); }
   hx.setTransform(dpr, 0, 0, dpr, 0, 0); hx.clearRect(0, 0, W, H);
   if (i !== word) { word = i; shown = 0; }
   if (off > .06 || start > .06 || since < .45) { shown = Math.max(0, shown - dt * 6); } else shown = Math.min(3, shown + dt);
-  if (!shown) return;
-  if (reduced) shown = 3;
+  if (reduced) shown = off > .06 ? 0 : 3;
+  if (!shown) { film.place(null); return; }
   const cx = W / 2, cy = H * (.5 - (small ? .36 : .16) / 2);
   const css = (c, a) => `rgb(${c.map((v) => 60 + v * 195).join(' ')} / ${a})`;
   // the picture is slightly bent like a lens, so bend the marks as well
-  const bend = (x, y) => { const dx = x - cx, dy = y - cy, k = 1 - (dx * dx + dy * dy) / (H * H) * LENS; return [cx + dx * k, cy + dy * k]; };
+  const bend = (x, y) => { const dx = x - cx, dy = y - cy, k = 1 - (dx * dx + dy * dy) / (H * H) * LENS * (1 - near); return [cx + dx * k, cy + dy * k]; };
   hx.font = '11px ui-monospace, Consolas, monospace'; hx.lineWidth = 1;
   const mark = (chars, up_, shown) => {
     const u = wide * H / 2 * size, wy = cy - up_ * H / 2, boxes = chars.map(([a, b, c, d]) => [...bend(cx + (a / 1024 - 1) * u, wy + (b / 256 - 1) * u / 4), ...bend(cx + (c / 1024 - 1) * u, wy + (d / 256 - 1) * u / 4)]);
-    const rest = smooth(1.6, 2.6, shown), fade = 1 - (project ? 1 : .45) * rest; // over a project the letters are left clean
+    const rest = smooth(1.6, 2.6, shown), fade = (1 - (project ? 1 : .45) * rest) * (1 - smooth(0, .4, near)); // over a project the letters are left clean
     const mids = boxes.map(([a, b, c, d]) => [(a + c) / 2, (b + d) / 2]);
     boxes.forEach(([a, b, c, d], n) => {
       const k = smooth(0, .3, shown - n * .06); if (!k) return;
@@ -494,19 +497,22 @@ function hud({ i, rest: off, since, dt, wide, small, dolly, form, tintA, tintB, 
   if (i === SECOND && second > .85) mark(letters.at(-1), under, reduced ? 3 : second - .85);
   if (project) {
     // the corners of the screen, found through the same camera
-    const k = smooth(.2, .7, shown), out = 1 + (1 - k) * .25;
+    pull += ((film.hover() ? 1 : 0) - pull) * Math.min(1, dt * 12);
+    const k = smooth(.2, .7, shown), out = 1 + (1 - k) * .25 + pull * .035;
     const far = (x, y) => { // turn back from screen space to the room
-      const wx = tilt[0] * x + tilt[3] * y + at[0], wy2 = tilt[1] * x + tilt[4] * y + at[1], wz = tilt[2] * x + tilt[5] * y;
+      const wx = tilt[0] * x + tilt[3] * y + at[0], wy2 = tilt[1] * x + tilt[4] * y + at[1], wz = tilt[2] * x + tilt[5] * y + at[2];
       const per = 2.55 / (small ? 1.75 : 1) / (dolly - wz) * H / 2; return bend(cx + wx * per, cy - wy2 * per);
     };
     hx.strokeStyle = `rgb(255 255 255 / ${.85 * k})`; hx.fillStyle = `rgb(255 255 255 / ${.8 * k})`;
     for (const [sx, sy] of [[-1, 1], [1, 1], [1, -1], [-1, -1]]) {
-      const w = half * 1.025 * out, h = half * .5625 * 1.045 * out, a = far(sx * w, sy * h), b = far(sx * (w - .2), sy * h), c = far(sx * w, sy * (h - .2));
+      const w = half * 1.025 * out, h = half * tall * 1.045 * out, a = far(sx * w, sy * h), b = far(sx * (w - .2), sy * h), c = far(sx * w, sy * (h - .2));
       hx.beginPath(); hx.moveTo(...b); hx.lineTo(...a); hx.lineTo(...c); hx.stroke();
       if (!small && sx > 0 && sy > 0) hx.fillText(`x:${Math.round(a[0])} y:${Math.round(a[1])}`, a[0] + 9, a[1] + 9);
     }
+    film.place(k > .5 && !near ? PROJECTS[i - 1] : null, [[-1, 1], [1, 1], [1, -1], [-1, -1]].map(([sx, sy]) => far(sx * half, sy * half * tall)));
     return;
   }
+  film.place(null);
   const fade = 1 - .45 * smooth(1.6, 2.6, shown);
   // two drops of metal, followed for real
   const a1 = clock * .16 + form[2] * .4, a2 = clock * .23, far = .4 + form[0];
@@ -533,8 +539,8 @@ function resize() {
   fitTarget(scene, w, h); fitTarget(glowA, w / 4, h / 4); fitTarget(glowB, w / 4, h / 4); fitTarget(lineA, w / 8, h / 4); fitTarget(lineB, w / 8, h / 4);
 }
 //             swell ripple twist stretch
-const FORMS = [[.3, .12, .5, 1.05], [.6, .2, 0, 1], [.15, .07, 2.1, 1.3], [.75, .06, .6, 1], [.1, .28, .3, 1], [.02, .03, 3.2, 1.55], [.5, .22, .9, 1.1], [0, .05, 0, 1.05]];
-const TINTS = [[[1, .36, .08], [.12, .38, 1]], [[.55, 1, .12], [1, .3, .55]], [[.1, .5, 1], [.55, .25, 1]], [[1, .5, .1], [.5, .2, 1]], [[1, .68, .15], [.05, .8, .75]], [[.42, .28, 1], [.5, .85, 1]], [[.2, 1, .45], [.1, .42, 1]], [[1, .36, .08], [.12, .38, 1]]];
+const FORMS = [[.3, .12, .5, 1.05], [.4, .1, 1.4, 1.2], [.6, .2, 0, 1], [.15, .07, 2.1, 1.3], [.75, .06, .6, 1], [.1, .28, .3, 1], [.02, .03, 3.2, 1.55], [.5, .22, .9, 1.1], [0, .05, 0, 1.05]];
+const TINTS = [[[1, .36, .08], [.12, .38, 1]], [[1, .74, .06], [.08, .5, 1]], [[.55, 1, .12], [1, .3, .55]], [[.1, .5, 1], [.55, .25, 1]], [[1, .5, .1], [.5, .2, 1]], [[1, .68, .15], [.05, .8, .75]], [[.42, .28, 1], [.5, .85, 1]], [[.2, 1, .45], [.1, .42, 1]], [[1, .36, .08], [.12, .38, 1]]];
 const project = (i) => i >= 1 && i <= PROJECTS.length ? 1 : 0;
 const SECOND = PROJECTS.findIndex((p) => p.id === 'littlebig') + 1; // its name goes on under the screen: littlebig, recomp
 let second = 0, watched = 0;
@@ -552,18 +558,27 @@ function strike(now, power = 1, at = lastHere) {
 }
 document.querySelector('.cta').addEventListener('pointerenter', () => strike(performance.now() / 1000, .45));
 
-let before = -1, speed = 0, slot = 0, clock = 0, active = -1;
+const filmTx = texture(); let filmed = false;
+let before = -1, speed = 0, slot = 0, clock = 0, active = -1, crossed = -1, crossedAt = -9;
 run({
-  resize, per: 125, speed: 4, text: .24,
+  held: () => film.on, swiped: film.close, resize, per: 125, speed: 4, text: .24,
   draw({ p, now, dt, mouse }) {
-    const s = now / 1000, small = isSmall();
+    const s = now / 1000, small = isSmall(), close = film.step(dt); // close: how near the clicked screen is
+    if (film.resting()) { shots.forEach((_, i) => play(i, false)); return; }
+    if (film.live !== filmed) { filmed = film.live; blip = s + .3; } // a glitch hides the change of picture
+    if (film.live) { upload(filmTx, film.video); filmTx.shape = film.video.videoWidth / film.video.videoHeight; }
     // hold a steady rate: draw fewer pixels on slower machines
     if (dt > .024) { slow++; quick = 0; } else if (++quick > 90) slow = 0;
     if (slow > 45 && quality > .5) { quality *= .8; slow = 0; resize(); }
 
     const q = clamp(p, 0, LAST), k = Math.min(LAST - 1, Math.floor(q)), f = q - k;
     if (before < -.22 && p >= -.22) strike(s, 1);
-    if (p >= 0 && before >= 0 && Math.floor(before + .5) !== Math.floor(p + .5)) strike(s, 1, clamp(Math.floor(p + .5), 0, LAST));
+    if (p >= 0 && before >= 0 && Math.floor(before + .5) !== Math.floor(p + .5)) {
+      // going back and forth over the same line counts once
+      const edge = Math.max(Math.floor(before + .5), Math.floor(p + .5));
+      if (edge !== crossed || s - crossedAt > 1) strike(s, 1, clamp(Math.floor(p + .5), 0, LAST));
+      crossed = edge; crossedAt = s;
+    }
     speed += (Math.min(3, Math.abs(p - before) / Math.max(dt, .001)) - speed) * Math.min(1, dt * 8); before = p;
     heat *= Math.exp(-dt * .9); const aim = 1 / (1 + Math.max(0, heat - 1.05) * 2.4 + Math.max(0, speed - 1.1) * 1.8);
     expose += (aim - expose) * Math.min(1, dt * (aim < expose ? 14 : 1.4));
@@ -578,7 +593,7 @@ run({
     const lerp = (A) => A[k].map((v, i) => mix(v, A[k + 1][i], e));
     const form = lerp(FORMS), tintA = mix3(TINTS[k][0], TINTS[k + 1][0], e), tintB = mix3(TINTS[k][1], TINTS[k + 1][1], e);
     const proj = clamp(here - 1, 0, PROJECTS.length - 1);
-    shots.forEach((_, i) => play(i, i === proj && project(here)));
+    shots.forEach((_, i) => play(i, i === proj && project(here) && !film.live));
     // the screen closes to a line before the hit and opens again after it
     const band = f < .5 ? project(k) * (1 - smooth(.34, .5, f)) : project(k + 1) * smooth(.5, .86, f);
     // the metal lives outside the projects; between them it only passes through
@@ -587,26 +602,34 @@ run({
     into(scene); let { pr, U } = P.scene; gl.useProgram(pr);
     gl.uniform2f(U.uSize, scene.w, scene.h); gl.uniform2f(U.uMouse, mouse.x, mouse.y);
     gl.uniform1f(U.uTime, clock); gl.uniform1f(U.uUp, small ? .36 : .16); gl.uniform1f(U.uSmall, small ? 1 : 0);
-    gl.uniform1f(U.uDolly, 7.4 - dive * 4.9 + start * 2.5 - kick * .5);
+    const dolly = 7.4 - dive * 4.9 + start * 2.5 - kick * .5; gl.uniform1f(U.uDolly, dolly);
     gl.uniform1f(U.uBurst, start * 1.3 + dive * .28); gl.uniform1f(U.uSpike, reduced ? 0 : kick * .9 + dive * .25);
     // the next project fills the screen for an instant: three cuts, no more
     gl.uniform1f(U.uFull, reduced ? 0 : hit.power > .9 && since < .62 && project(here) ? .32 * (1 - since / .62) : 0); gl.uniform1f(U.uCut, Math.floor(since / .21));
     gl.uniform1f(U.uBand, band); gl.uniform1f(U.uGrow, grow); gl.uniform1f(U.uSlot, slot);
-    const at = small ? [0, -.75, 0] : [.2, -.33, 0], half = Math.min(small ? 2.3 : 2.32, cv.width / cv.height * (small ? 4.5 : 1.7));
-    gl.uniform2f(U.uHalf, half, half * .5625); gl.uniform3f(U.uAt, ...at); gl.uniform3f(U.uShape, ...shots[proj].tx.map((tx) => tx.shape));
+    let at = small ? [0, -.75, 0] : [.2, -.33, 0], tall = .5625; const half = Math.min(small ? 2.3 : 2.32, cv.width / cv.height * (small ? 4.5 : 1.7));
+    if (close) { // bring the screen to its place in front of you, in pixels, then turn that back into the room
+      const W = cv.clientWidth, H = cv.clientHeight, T = film.target(), eye = 2.55 / (small ? 1.75 : 1) * H / 2, line = H * (.5 - (small ? .36 : .16) / 2);
+      const from = eye / dolly, per = from * (T.w / 2 / half / from) ** close;
+      const x = mix(W / 2 + at[0] * from, T.x + T.w / 2, close), y = mix(line - at[1] * from, T.y + T.h / 2, close);
+      at = [(x - W / 2) / per, (line - y) / per, dolly - eye / per]; tall = mix(.5625, T.h / T.w, close);
+    }
+    const pictures = film.live ? [filmTx, filmTx, filmTx] : shots[proj].tx;
+    gl.uniform2f(U.uHalf, half, half * tall); gl.uniform3f(U.uAt, ...at); gl.uniform3f(U.uShape, ...pictures.map((tx) => tx.shape));
     // a light passes over the metal every few seconds
     gl.uniform1f(U.uSweep, -1.6 + ((s * .42) % 1.7) * 3.2);
     gl.uniform4f(U.uForm, ...form); gl.uniform3f(U.uTintA, ...tintA); gl.uniform3f(U.uTintB, ...tintB);
     // flat, but never still: it leans one way on odd projects, the other on even ones
-    const lean = Math.sin(s * .5) * .035 + mouse.y * .12, turn = (small ? .1 : .2) * (here % 2 ? 1 : -1) + Math.sin(s * .37) * .05 - mouse.x * .16;
+    const lean = (Math.sin(s * .5) * .035 + mouse.y * .12) * (1 - close), turn = ((small ? .1 : .2) * (here % 2 ? 1 : -1) + Math.sin(s * .37) * .05 - mouse.x * .16) * (1 - close);
     const cx = Math.cos(lean), sx = Math.sin(lean), cy = Math.cos(turn), sy = Math.sin(turn);
     const tilt = [cy, 0, -sy, sx * sy, cx, sx * cy, cx * sy, -sx, cx * cy];
     gl.uniformMatrix3fv(U.uTilt, true, tilt);
     const wide = Math.min(small ? cv.width / cv.height * .94 : cv.width / cv.height * .86, 1.72), out = smooth(.08, .46, f), back = smooth(.52, .88, f);
     // behind a project the word is smaller and sits on the top edge of the screen
     const high = (i) => project(i) ? (small ? .125 : .445) : 0, size = (i) => project(i) ? (small ? .8 : .64) : 1;
-    gl.uniform4f(U.uWordA, (1 - smooth(.6, 1, out)) * (1 - smooth(.2, .7, start)), (1 + out * out * 3.4 + start * 2 + kick * .05) * size(k), high(k) * (1 - out), wide);
-    gl.uniform4f(U.uWordB, smooth(0, .5, back), (1 + (1 - back) * (1 - back) * 2.6) * size(k + 1), high(k + 1) * back, wide);
+    const gone = 1 - smooth(0, .45, close); // the name flies past you
+    gl.uniform4f(U.uWordA, (1 - smooth(.6, 1, out)) * (1 - smooth(.2, .7, start)) * gone, (1 + out * out * 3.4 + start * 2 + kick * .05 + close * 2) * size(k), high(k) * (1 - out), wide);
+    gl.uniform4f(U.uWordB, smooth(0, .5, back) * gone, (1 + (1 - back) * (1 - back) * 2.6) * size(k + 1), high(k + 1) * back, wide);
     // the demo starts over each time you arrive
     if (here === STEALTH) { if (since > .3) watched += dt; drawDesk(watched); } else watched = 0;
     // the second half waits for the first, then lands
@@ -617,7 +640,7 @@ run({
     const land = reduced ? (second ? 1 : 0) : smooth(.55, .85, second), under = small ? -.4 : -.612;
     gl.uniform4f(U.uWordC, land, (1 + (1 - land) * (1 - land) * 1.6) * size(SECOND), under, wide);
     bindTex(U, 'uTextC', words.at(-1), 5);
-    shots[proj].tx.forEach((tx, i) => bindTex(U, `uShot${i}`, tx, i));
+    pictures.forEach((tx, i) => bindTex(U, `uShot${i}`, tx, i));
     bindTex(U, 'uTextA', words[k], 3); bindTex(U, 'uTextB', words[k + 1], 4);
     fill();
 
@@ -631,19 +654,19 @@ run({
     bindTex(U, 'uTex', scene.tx, 0); bindTex(U, 'uGlow', glowA.tx, 1); bindTex(U, 'uStreak', lineB.tx, 2); bindTex(U, 'uGlyphs', glyphs, 3);
     gl.uniform2f(U.uSize, cv.width, cv.height); gl.uniform1f(U.uTime, s % 1000); gl.uniform1f(U.uUp, small ? .36 : .16);
     gl.uniform2f(U.uShake, Math.sin(s * 71) * kick * .007, Math.cos(s * 83) * kick * .009);
-    gl.uniform1f(U.uZoom, reduced ? 0 : dive * .3 + kick * .1); gl.uniform1f(U.uSplit, reduced ? 0 : .0015 + dive * .018 + kick * .016);
+    gl.uniform1f(U.uZoom, reduced ? 0 : dive * .3 + kick * .1 + Math.sin(Math.PI * close) * .12); gl.uniform1f(U.uSplit, reduced ? 0 : .0015 + dive * .018 + kick * .016);
     gl.uniform1f(U.uFlash, flash); gl.uniform1f(U.uShock, since * 1.5); gl.uniform1f(U.uShockAmp, hit.power * Math.exp(-since * 2.2));
     if (s > blip) { blip = s + 3.5 + Math.random() * 3; if (project(here)) slot++; }
     if (here !== lastHere) { lastHere = here; slot = 0; blip = s + 4.5; }
-    if ((shots[proj].src && !reduced) || here === SECOND || here === STEALTH) slot = 0; // real video stays; only stills take turns, and not when they repeat the name
-    const small_ = reduced ? 0 : Math.max(0, .24 - Math.abs(blip - s - .3)) * 1.1, broken = reduced ? 0 : hit.power * clamp(1.25 - since * 1.5) + smooth(.25, .5, f) * (f < .5 ? .75 : 0);
+    if ((shots[proj].src && !reduced) || here === SECOND || here === STEALTH || film.on) slot = 0; // real video stays; only stills take turns, and not when they repeat the name
+    const small_ = reduced || close === 1 ? 0 : Math.max(0, .24 - Math.abs(blip - s - .3)) * 1.1, broken = reduced ? 0 : hit.power * clamp(1.25 - since * 1.5) + smooth(.25, .5, f) * (f < .5 ? .75 : 0);
     gl.uniform1f(U.uTile, Math.max(small_, clamp(broken))); gl.uniform1f(U.uBars, reduced ? 0 : hit.power * clamp(1 - since * 2.6) + small_ * 1.2 + (second > .6 && second < 1 ? (1 - second) * 1.4 : 0));
-    gl.uniform1f(U.uNeg, hit.flash > .9 && heat < 1.3 && expose > .85 && since > .05 && since < .15 ? .8 : 0); gl.uniform1f(U.uExpose, expose); gl.uniform1f(U.uLens, LENS + dive * .1);
+    gl.uniform1f(U.uNeg, hit.flash > .9 && heat < 1.3 && expose > .85 && since > .05 && since < .15 ? .8 : 0); gl.uniform1f(U.uExpose, expose); gl.uniform1f(U.uLens, LENS * (1 - close) + dive * .1); gl.uniform1f(U.uClean, close);
     gl.uniform1f(U.uCode, Math.min(.8, kick * .8 + dive * .3 + (here === ABOUT ? .5 : 0))); gl.uniform1f(U.uCell, 13 * cv.width / cv.clientWidth);
     gl.uniform3f(U.uTintA, ...tintA); gl.uniform3f(U.uTintB, ...tintB); fill();
 
     sound.frame({ metal: grow, dive, speed, here, dt, at: q, divider: here === STEALTH && !reduced ? divider(watched) : null });
-    hud({ i: here, rest: Math.abs(p - Math.round(p)), since, dt, wide, small, dolly: 7.4 + start * 2.5 - kick * .5, form, tintA, tintB, start, at, half, tilt, project: project(here), high: high(here), size: size(here), under });
+    hud({ i: here, rest: Math.abs(p - Math.round(p)), since, dt, wide, small, dolly, near: close, tall, form, tintA, tintB, start, at, half, tilt, project: project(here), high: high(here), size: size(here), under });
   },
 });
 function mix3(a, b, e) { return a.map((v, i) => mix(v, b[i], e)); }

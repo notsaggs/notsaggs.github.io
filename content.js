@@ -5,11 +5,15 @@ const GH = 'https://github.com/notsaggs/';
 const by = (x) => [t('Made with', 'Hecho con'), x];
 
 export const PROJECTS = [
-  { id: 'bugoblin', word: ['bug', 'oblin'], name: 'Bugoblin', video: M + 'bugoblin.mp4', img: M + 'bugoblin.webp', extra: ['bugoblin-1', 'bugoblin-2'],
+  { id: 'dailyswing', word: ['daily', 'swing'], name: 'Dailyswing', video: M + 'dailyswing.mp4', img: M + 'dailyswing.webp', extra: ['dailyswing-1', 'dailyswing-2'], promo: true, tall: true,
+    text: t('A daily grappling-hook race in your browser. Everyone gets the same four maps, and you can race your friends live.', 'Una carrera diaria con gancho, en el navegador. Todos corren los mismos cuatro mapas, y podés competir en vivo con amigos.'),
+    facts: [[t('Runs in', 'Corre en'), t('The browser', 'El navegador')], by('JavaScript, Three.js')],
+    links: [[t('Play', 'Jugar'), 'https://dailyswing.lol'], [t('Code', 'Código'), GH + 'dailyswing']] },
+  { id: 'bugoblin', word: ['bug', 'oblin'], name: 'Bugoblin', video: M + 'bugoblin.mp4', img: M + 'bugoblin.webp', extra: ['bugoblin-1', 'bugoblin-2'], promo: true,
     text: t('A goblin that breaks your site before your users do. A Chrome extension that clicks everything and leaves you a report with every bug.', 'Un goblin que rompe tu web antes que tus usuarios. Una extensión de Chrome que hace clic en todo y te deja un reporte con cada bug.'),
     facts: [[t('Runs in', 'Corre en'), 'Chrome'], by('JavaScript')],
     links: [[t('Play with him', 'Jugar con él'), 'https://notsag.art/bugoblin/'], [t('Code', 'Código'), GH + 'bugoblin']] },
-  { id: 'castaways', word: ['cast', 'aways'], name: 'Castaways Recompiled', video: M + 'castaways.mp4', img: M + 'castaways.webp', extra: ['castaways-1', 'castaways-2', 'castaways-3'],
+  { id: 'castaways', word: ['cast', 'aways'], name: 'Castaways Recompiled', video: M + 'castaways.mp4', img: M + 'castaways.webp', extra: ['castaways-1', 'castaways-2', 'castaways-3'], promo: true,
     text: t('The Sims 2: Castaway for Wii, running natively on Windows. No emulator. You bring your own disc.', 'The Sims 2: Castaway, de Wii, corriendo nativo en Windows. Sin emulador. El disco lo ponés vos.'),
     facts: [[t('From', 'De'), 'Wii'], [t('To', 'A'), 'Windows'], [t('Speed', 'Velocidad'), '144 FPS'], by('C++')],
     links: [[t('Download', 'Descargar'), GH + 'Castaways-Recompiled/releases/latest'], [t('Code', 'Código'), GH + 'Castaways-Recompiled']] },
@@ -17,18 +21,18 @@ export const PROJECTS = [
     text: t('LittleBigPlanet for PSP as a real Android app. Still in development. You bring your own ISO.', 'LittleBigPlanet de PSP como una app de Android de verdad. Todavía en desarrollo. El ISO lo ponés vos.'),
     facts: [[t('From', 'De'), 'PSP'], [t('To', 'A'), 'Android'], [t('Speed', 'Velocidad'), '60 fps'], by('C++')],
     links: [[t('Code', 'Código'), GH + 'LittleBigRecomp']] },
-  { id: 'unlocked', word: ['unl', 'ocked'], name: 'Unlocked!', video: M + 'unlocked.mp4', img: M + 'unlocked.webp', extra: ['unlocked-1', 'unlocked-2'],
+  { id: 'unlocked', word: ['unl', 'ocked'], name: 'Unlocked!', video: M + 'unlocked.mp4', img: M + 'unlocked.webp', extra: ['unlocked-1', 'unlocked-2'], promo: true,
     text: t('A Minecraft mod that turns advancements into Steam achievement popups, with the same slide, sound and golden glow.', 'Un mod de Minecraft que convierte los avances en los logros de Steam, con el mismo movimiento, sonido y brillo dorado.'),
     facts: [['Minecraft', '1.20.1 – 26.3'], by('Java')],
     links: [['CurseForge', 'https://www.curseforge.com/minecraft/mc-mods/unlocked-steam-achievement-popups'], [t('Code', 'Código'), GH + 'Unlocked-Steam-Achievement']] },
-  { id: 'stealth', word: ['ste', 'alth'], name: 'Stealth Prompter', img: M + 'stealth.webp', extra: ['stealth-1'],
+  { id: 'stealth', word: ['ste', 'alth'], name: 'Stealth Prompter', img: M + 'stealth.webp', extra: ['stealth-1'], promo: true,
     text: t('A teleprompter for Windows that stays hidden when you share or record your screen.', 'Un teleprompter para Windows que no se ve cuando compartís o grabás la pantalla.'),
     facts: [[t('Runs on', 'Corre en'), 'Windows 10, 11'], by('Rust, TypeScript')],
     links: [[t('Download', 'Descargar'), GH + 'Stealth-Prompter/releases/latest'], [t('Code', 'Código'), GH + 'Stealth-Prompter']] },
 ];
 
 export const ABOUT = 'about' in document.body.dataset ? PROJECTS.length + 1 : 0; // only pages with <body data-about>
-export const LAST = PROJECTS.length + (ABOUT ? 2 : 1); // 0 = opening, 1..5 = projects, then about, then contact
+export const LAST = PROJECTS.length + (ABOUT ? 2 : 1); // 0 = opening, then the projects, then about, then contact
 export const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 export const mix = (a, b, k) => a + (b - a) * k;
 export const smooth = (a, b, x) => { const k = clamp((x - a) / (b - a)); return k * k * (3 - 2 * k); };
@@ -46,6 +50,7 @@ function returnToPlace() {
   try { scrollTo({ top: +sessionStorage.getItem(PLACE) || 0, behavior: 'instant' }); } catch { /* blocked */ }
 }
 
+const TOUCH = matchMedia('(pointer: coarse)').matches;
 function page() {
   const media = (p) => p.video
     ? `<video src="${p.video}" poster="${p.img}" muted loop playsinline preload="none"></video>`
@@ -57,16 +62,16 @@ function page() {
   </header>
   <main id="track"><div id="stage">
     <section class="panel hero">
-      <p class="lead">${t('I port console games to PC and Android. I also make tools and mods.', 'Porto juegos de consola a PC y Android. También hago herramientas y mods.')}</p>
-      <p class="side">${t('From Argentina', 'Desde Argentina')}</p>
+      <p class="lead">${t('I port console games to PC and Android. I also make games, tools and mods.', 'Porto juegos de consola a PC y Android. También hago juegos, herramientas y mods.')}</p>
+      <p class="side"><span class="hint">${TOUCH ? t('Tap anywhere for sound', 'Tocá la pantalla para el sonido') : t('Click anywhere for sound', 'Hacé clic para el sonido')}</span>${t('From Argentina', 'Desde Argentina')}</p>
     </section>
     ${PROJECTS.map((p) => `<section class="panel">
       <div class="text"><h2>${p.name}</h2><p>${p.text}</p><p class="links">${p.links.map(([a, b]) => `<a href="${b}">${a}</a>`).join('')}</p></div>
       <div class="show">${media(p)}<dl>${p.facts.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl></div>
     </section>`).join('')}
     ${ABOUT ? `<section class="panel about" id="about">
-      <div class="text"><p class="lead">${t("I'm notsag. I port console games to PC and Android, and I make tools and mods.", 'Soy notsag. Porto juegos de consola a PC y Android, y hago herramientas y mods.')}</p>
-        <p>${t('Bugoblin is my newest project, and my favorite so far. I am also into front-end, QA, cybersecurity and cats.', 'Bugoblin es mi proyecto más nuevo, y mi favorito hasta ahora. También me gustan el front-end, el QA, la ciberseguridad y los gatos.')}</p></div>
+      <div class="text"><p class="lead">${t("I'm notsag. I port console games to PC and Android, and I make games, tools and mods.", 'Soy notsag. Porto juegos de consola a PC y Android, y hago juegos, herramientas y mods.')}</p>
+        <p>${t('Dailyswing is my newest project. Bugoblin is still my favorite. I am also into front-end, QA, cybersecurity and cats.', 'Dailyswing es mi proyecto más nuevo. Bugoblin sigue siendo mi favorito. También me gustan el front-end, el QA, la ciberseguridad y los gatos.')}</p></div>
       <dl><div><dt>${t('From', 'De')}</dt><dd>Argentina</dd></div>
         <div><dt>${t('Speaks', 'Habla')}</dt><dd>${t('Spanish, intermediate English', 'Español, inglés intermedio')}</dd></div>
         <div><dt>${t('Writes', 'Programa en')}</dt><dd>C++, Java, JavaScript, TypeScript, Rust</dd></div></dl>
@@ -95,28 +100,65 @@ export function canvas() {
 
 // Calls draw({ p, now, dt, mouse }) every frame. p goes from 0 to LAST and
 // always comes to rest on a whole number.
-export function run({ draw, resize, per = 110, speed = 5, text = .27 }) {
+export function run({ draw, resize, held = () => false, swiped, per = 110, speed = 5, text = .27 }) {
   const track = document.getElementById('track'), panels = [...document.querySelectorAll('.panel')];
   track.style.height = `calc(100svh + ${LAST * per}svh)`;
   returnToPlace();
   const max = () => track.offsetHeight - innerHeight;
   const mouse = { x: 0, y: 0, tx: 0, ty: 0 };
-  let p = -1, on = -2, last = performance.now(), lastY = -1, moved = 0;
+  let p = -1, on = -2, last = performance.now(), lastY = -1, moved = 0, tall = 0;
   const go = (i) => scrollTo({ top: max() * i / LAST, behavior: reduced ? 'instant' : 'smooth' });
   document.getElementById('to-contact').onclick = (e) => { e.preventDefault(); go(LAST); };
   const toAbout = document.getElementById('to-about');
   if (toAbout) toAbout.onclick = (e) => { e.preventDefault(); go(ABOUT); };
   addEventListener('keydown', (e) => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (d) go(clamp(Math.round(p) + d, 0, LAST)); });
   if (matchMedia('(hover: hover)').matches && !reduced) addEventListener('pointermove', (e) => { mouse.tx = e.clientX / innerWidth * 2 - 1; mouse.ty = e.clientY / innerHeight * 2 - 1; }, { passive: true });
+
+  // On a touch screen one swipe moves one project. The page follows the finger a little,
+  // then finishes the move by itself: no inertia to carry you past the next one.
+  let drag = null, glide = null;
+  document.documentElement.style.touchAction = 'pinch-zoom';
+  const free = (e) => e.touches.length > 1 || e.target.closest?.('input, #rail');
+  const step = (to, ms = 900) => { glide = { from: p, to, at: performance.now(), ms: reduced ? 0 : ms }; scrollTo({ top: max() * to / LAST, behavior: 'instant' }); };
+  addEventListener('touchstart', (e) => {
+    if (free(e)) { drag = null; return; }
+    const base = glide ? glide.to : Math.round(clamp(scrollY / Math.max(1, max())) * LAST);
+    if (Math.abs(p - base) < .4) drag = { y: e.touches[0].clientY, at: performance.now(), base, d: 0 };
+  }, { passive: true });
+  addEventListener('touchmove', (e) => {
+    if (free(e)) { drag = null; return; }
+    if (e.cancelable) e.preventDefault();
+    if (drag) drag.d = drag.y - e.touches[0].clientY;
+  }, { passive: false });
+  const drop = () => {
+    if (!drag) return;
+    const { d, at, base } = drag, far = Math.abs(d), quick = far / Math.max(1, performance.now() - at) > .35; drag = null;
+    if (far < 8) return;
+    const go = far > 60 || (quick && far > 24);
+    if (held()) { if (go) swiped?.(); return; }
+    const to = clamp(base + (go ? Math.sign(d) : 0), 0, LAST); step(to, to === base ? 350 : 900);
+  };
+  addEventListener('touchend', drop); addEventListener('touchcancel', drop);
+
   if (resize) { new ResizeObserver(resize).observe(stage); resize(); }
   function frame(now) {
     requestAnimationFrame(frame);
     const dt = Math.min(.05, (now - last) / 1000); last = now;
+    if (track.offsetHeight !== tall) { if (tall && p >= 0) scrollTo({ top: max() * Math.round(p) / LAST, behavior: 'instant' }); tall = track.offsetHeight; } // turned the phone: stay on the same project
     if (scrollY !== lastY) { lastY = scrollY; moved = now; }
     const raw = clamp(scrollY / Math.max(1, max())) * LAST;
     const target = reduced || now - moved > 170 ? Math.round(raw) : raw;
-    p = reduced ? target : p + (target - p) * (1 - Math.exp(-(p < 0 ? 2.2 : speed) * dt));
-    if (Math.abs(target - p) < .0004) p = target;
+    if (drag && Math.abs(drag.d) > 8 && !held() && !reduced) {
+      glide = null; const edge = (drag.base === 0 && drag.d < 0) || (drag.base === LAST && drag.d > 0);
+      const pull = drag.base + Math.sign(drag.d) * (1 - Math.exp(-Math.abs(drag.d) / innerHeight * 2)) * (edge ? .08 : .3); // never far enough to change project
+      p += (pull - p) * (1 - Math.exp(-14 * dt));
+    } else if (glide) {
+      const k = glide.ms ? clamp((now - glide.at) / glide.ms) : 1;
+      p = mix(glide.from, glide.to, k < .5 ? 4 * k * k * k : 1 - (2 - 2 * k) ** 3 / 2); if (k === 1) glide = null;
+    } else {
+      p = reduced ? target : p + (target - p) * (1 - Math.exp(-(p < 0 ? 2.2 : speed) * dt));
+      if (Math.abs(target - p) < .0004) p = target;
+    }
     const near = Math.round(p), show = Math.abs(p - near) < text && p > -.3 ? Math.max(0, near) : -1;
     if (show !== on) {
       on = show;

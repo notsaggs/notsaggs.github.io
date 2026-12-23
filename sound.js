@@ -2,7 +2,7 @@
 // off in the header. Most browsers keep it silent until the first click, tap or key.
 import { clamp } from './content.js';
 
-const NOTES = [0, 3, 5, 7, 10, 12, 3, 0]; // one per stop, all from the same scale
+const NOTES = [0, -2, 3, 5, 7, 10, 12, 3, 0]; // one per stop, all from the same scale
 const pitch = (note) => 2 ** (note / 12);
 
 export function synth(ctx) {
@@ -60,18 +60,19 @@ export function synth(ctx) {
 }
 
 const Context = window.AudioContext || window.webkitAudioContext;
-let ctx, fx, on = !!Context, resting, notch = -1;
+let ctx, fx, on = !!Context, quiet = false, resting, notch = -1;
 const awake = () => on && fx && ctx.state === 'running';
 
 const button = document.createElement('button');
 button.type = 'button'; button.id = 'sound';
 button.innerHTML = '<span class="name"><span lang="en">Sound</span><span lang="es">Sonido</span></span><span class="bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span>';
 if (Context) document.getElementById('lang').before(button);
-const show = () => { button.setAttribute('aria-pressed', on); button.classList.toggle('live', !!awake()); };
+const show = () => { button.setAttribute('aria-pressed', on); button.classList.toggle('live', !!awake() || (quiet && on)); document.documentElement.classList.toggle('unheard', on && !awake() && !quiet && !document.hidden); };
 
 // the sounds are only built once the browser lets them play
-function ready() { if (ctx.state === 'running') { fx ||= synth(ctx); if (on) fx.level(.75); } show(); }
+function ready() { if (ctx.state === 'running') { fx ||= synth(ctx); if (on && !quiet) fx.level(.75); } show(); }
 function wake() {
+  if (quiet) return Promise.resolve();
   if (!ctx) { ctx = new Context(); ctx.onstatechange = ready; }
   clearTimeout(resting);
   return ctx.resume().then(ready);
@@ -80,8 +81,10 @@ function rest() { if (!ctx) return; fx?.level(0); clearTimeout(resting); resting
 
 button.onclick = () => {
   // nothing sounds until the first click: if that click is on the button, it must not turn it off
-  on = !awake();
+  on = quiet ? !on : !awake();
   try { localStorage.setItem('sound', on ? 'on' : 'off'); } catch { /* blocked */ }
+  sound.changed?.(on);
+  if (quiet) return show();
   if (on) wake().then(() => { if (awake()) fx.hit(.5, 0); }); else rest();
   show();
 };
@@ -89,7 +92,7 @@ try { on &&= localStorage.getItem('sound') !== 'off'; } catch { /* blocked */ }
 show();
 if (on && !document.hidden) wake(); // some browsers allow it right away
 const first = (e) => { if (on && !button.contains(e.target) && !document.hidden && ctx?.state !== 'running') wake(); };
-for (const type of ['pointerup', 'keydown']) addEventListener(type, first);
+for (const type of ['pointerdown', 'pointerup', 'touchend', 'keydown']) addEventListener(type, first);
 document.addEventListener('visibilitychange', () => { if (!on) return; if (document.hidden) rest(); else wake(); });
 
 export const sound = {
@@ -99,4 +102,6 @@ export const sound = {
     fx.frame(now); if (moved) fx.tick();
   },
   hit(...a) { if (awake()) fx.hit(...a); },
+  get on() { return on; },
+  hush(v) { quiet = v; if (v) rest(); else if (on) wake(); show(); }, // while a video plays
 };
