@@ -111,8 +111,34 @@ export function run({ draw, resize, held = () => false, swiped, per = 110, speed
   document.getElementById('to-contact').onclick = (e) => { e.preventDefault(); go(LAST); };
   const toAbout = document.getElementById('to-about');
   if (toAbout) toAbout.onclick = (e) => { e.preventDefault(); go(ABOUT); };
-  addEventListener('keydown', (e) => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (d) go(clamp(Math.round(p) + d, 0, LAST)); });
+  addEventListener('keydown', (e) => {
+    const own = e.target.closest?.('a, button, input'), d = { ArrowRight: 1, ArrowDown: 1, PageDown: 1, ArrowLeft: -1, ArrowUp: -1, PageUp: -1, ' ': own ? 0 : e.shiftKey ? -1 : 1 }[e.key];
+    if (!d || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
+    e.preventDefault(); if (ready()) move(d); else if (!e.repeat) next = d;
+  });
   if (matchMedia('(hover: hover)').matches && !reduced) addEventListener('pointermove', (e) => { mouse.tx = e.clientX / innerWidth * 2 - 1; mouse.ty = e.clientY / innerHeight * 2 - 1; }, { passive: true });
+
+  // where the page is, or where it is already heading
+  const base = () => glide ? glide.to : Math.round(clamp(scrollY / Math.max(1, max())) * LAST);
+  const ready = () => p < 0 ? p > -.2 : Math.abs(p - base()) < .06;
+  // One notch of the wheel moves one project. A trackpad keeps sending movement after
+  // the fingers leave it, so what is left of a gesture that already counted is ignored.
+  let sum = 0, size = 0, wheeled = 0, spent = false, next = 0; // next: asked for during a move, done right after it
+  const move = (d) => { next = 0; const to = clamp(base() + d, 0, LAST); if (to !== base()) step(to, 800); };
+  addEventListener('wheel', (e) => {
+    if (e.ctrlKey) return; // zoom
+    if (e.cancelable) e.preventDefault();
+    const d = e.deltaY * [1, 33, innerHeight][e.deltaMode], now = performance.now(), big = Math.abs(d);
+    if (!d) return;
+    const fresh = now - wheeled > 160;
+    if (fresh || big > size * 1.5 + 8 || (big > 60 && big >= size)) spent = false; // a new push, or another notch
+    if (fresh || Math.sign(d) !== Math.sign(sum)) sum = 0;
+    wheeled = now; size = big; sum += d;
+    if (held()) { spent = true; next = 0; return; }
+    if (!ready()) { if (fresh && big > 24) next = Math.sign(d); return; }
+    if (spent || Math.abs(sum) < 24) return;
+    spent = true; move(Math.sign(sum)); sum = 0;
+  }, { passive: false });
 
   // On a touch screen one swipe moves one project. The page follows the finger a little,
   // then finishes the move by itself: no inertia to carry you past the next one.
@@ -122,8 +148,7 @@ export function run({ draw, resize, held = () => false, swiped, per = 110, speed
   const step = (to, ms = 900) => { glide = { from: p, to, at: performance.now(), ms: reduced ? 0 : ms }; scrollTo({ top: max() * to / LAST, behavior: 'instant' }); };
   addEventListener('touchstart', (e) => {
     if (free(e)) { drag = null; return; }
-    const base = glide ? glide.to : Math.round(clamp(scrollY / Math.max(1, max())) * LAST);
-    if (Math.abs(p - base) < .4) drag = { y: e.touches[0].clientY, at: performance.now(), base, d: 0 };
+    if (Math.abs(p - base()) < .4) drag = { y: e.touches[0].clientY, at: performance.now(), base: base(), d: 0 };
   }, { passive: true });
   addEventListener('touchmove', (e) => {
     if (free(e)) { drag = null; return; }
@@ -132,11 +157,11 @@ export function run({ draw, resize, held = () => false, swiped, per = 110, speed
   }, { passive: false });
   const drop = () => {
     if (!drag) return;
-    const { d, at, base } = drag, far = Math.abs(d), quick = far / Math.max(1, performance.now() - at) > .35; drag = null;
+    const { d, at, base: from } = drag, far = Math.abs(d), quick = far / Math.max(1, performance.now() - at) > .35; drag = null;
     if (far < 8) return;
     const go = far > 60 || (quick && far > 24);
     if (held()) { if (go) swiped?.(); return; }
-    const to = clamp(base + (go ? Math.sign(d) : 0), 0, LAST); step(to, to === base ? 350 : 900);
+    const to = clamp(from + (go ? Math.sign(d) : 0), 0, LAST); step(to, to === from ? 350 : 900);
   };
   addEventListener('touchend', drop); addEventListener('touchcancel', drop);
 
@@ -159,6 +184,7 @@ export function run({ draw, resize, held = () => false, swiped, per = 110, speed
       p = reduced ? target : p + (target - p) * (1 - Math.exp(-(p < 0 ? 2.2 : speed) * dt));
       if (Math.abs(target - p) < .0004) p = target;
     }
+    if (next && !drag && ready()) { if (held()) next = 0; else move(next); }
     const near = Math.round(p), show = Math.abs(p - near) < text && p > -.3 ? Math.max(0, near) : -1;
     if (show !== on) {
       on = show;
